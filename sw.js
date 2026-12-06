@@ -1,7 +1,7 @@
 // Offline-Speicher der Web-App. Version und Dateiliste setzt web/build.py ein.
 // Online: immer die neueste Fassung laden (und merken). Offline: die gemerkte Fassung nehmen.
-const CACHE = 'bruteforce-03a3f0e-20261205214438';
-const FILES = ["./", "index.html", "manifest.webmanifest", "js/core.js", "js/datenschutz.js", "js/director.js", "js/extra.js", "js/game.js", "js/levels.js", "js/main.js", "js/render.js", "js/touch.js", "js/tutorial.js", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png"];
+const CACHE = 'bruteforce-3944e2f-20261206194955';
+const FILES = ["./", "index.html", "manifest.webmanifest", "js/core.js", "js/datenschutz.js", "js/director.js", "js/episode2.js", "js/extra.js", "js/game.js", "js/levels.js", "js/main.js", "js/render.js", "js/touch.js", "js/tutorial.js", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

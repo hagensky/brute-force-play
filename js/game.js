@@ -158,7 +158,7 @@ class Plat {
 // ---------- Gegner ----------
 const EDEF = { walker: { w: .9, h: 1.6, hp: 3, v: 200, wt: 1 }, drone: { w: .95, h: .9, hp: 2.2, v: 250, wt: 1 }, clip: { w: .6, h: 1.3, hp: 2, v: 150, wt: .8 }, halluz: { w: .85, h: 1.8, hp: 5, v: 400, wt: 1.4 }, turret: { w: .9, h: .9, hp: 4, v: 250, wt: 1 }, heavy: { w: 1.7, h: 2.5, hp: 15, v: 800, wt: 2.2 }, boss: { w: 4, h: 5.4, hp: 150, v: 10000, wt: 4 } };
 class Enemy {
-  constructor(o) { const d = EDEF[o.t]; Object.assign(this, { x: o.x + .5, y: o.y, vx: 0, vy: 0, f: -1, t: o.t, ceil0: o.ceil, w: d.w, h: d.h, v: d.v, wt: d.wt, sleep: true, min: o.min || 0, cd: rnd(.4, 1), flash: 0, ph: rnd(6), a: rnd(6), see: 0, burst: 0, talk: rnd(1, 5), fake: o.fake, grav: !['drone', 'turret', 'halluz', 'boss', 'karl'].includes(o.t), aim: Math.PI, dead: 0, seen: 0, home: o.x, big: o.t === 'boss' || o.t === 'karl' }); if (o.ceil) this.y -= d.h; }
+  constructor(o) { const d = EDEF[o.t]; Object.assign(this, { x: o.x + .5, y: o.y, vx: 0, vy: 0, f: -1, t: o.t, ceil0: o.ceil, w: d.w, h: d.h, v: d.v, wt: d.wt, sleep: true, min: o.min || 0, cd: rnd(.4, 1), flash: 0, ph: rnd(6), a: rnd(6), see: 0, burst: 0, talk: rnd(1, 5), fake: o.fake, grav: !d.fly && !['drone', 'turret', 'halluz', 'boss', 'karl'].includes(o.t), aim: Math.PI, dead: 0, seen: 0, home: o.x, big: !!d.big || o.t === 'boss' || o.t === 'karl' }); if (o.ceil) this.y -= d.h; }
   wake() { this.sleep = false; const T = Game.T; this.maxHp = this.hp = EDEF[this.t].hp * T.hp * (this.big ? .9 : 1); if (this.fake) this.hp = this.maxHp = .1; this.wakeT = Game.t; if (this.t === 'halluz' && !this.fake) { const n = Dir.c > .6 ? 3 : Dir.c > .25 ? 2 : 1; for (let i = 0; i < n; i++) { const e = new Enemy({ t: 'halluz', x: this.x - .5 + (i % 2 ? 1 : -1) * (1.8 + i * .6), y: this.y, fake: 1 }); e.wake(); Game.enemies.push(e); } } if (this.big) { Game.boss = this; this.atk = 'intro'; this.at = 2.5; this.mem = 22; } }
   update(dt) {
     const p = Game.player, T = Game.T, dx = p.x - this.x, dy = p.y + .9 - (this.y + this.h / 2), d = Math.hypot(dx, dy); this.flash = Math.max(0, this.flash - dt * 6); this.ph += dt; this.cd -= dt;
@@ -236,6 +236,8 @@ class Enemy {
 }
 
 // ---------- Spiel ----------
+// Bosse: Name in der Lebensleiste, K.A.R.L.-Spruch beim Auftauchen und beim Sieg
+const BOSSN = { boss: ['T.R.A.F.O. – TONNENSCHWERER RECHEN-APPARAT FÜR OVERKILL', 'boss', 'bossdead'], karl: ['K.A.R.L. – KÜNSTLICH ADAPTIVE RACHE-LOGIK', 'karlboss', 'karldead'] };
 const Game = {
   state: 'menu', level: null, player: null, enemies: [], bullets: [], plats: [], items: [], objs: [], t: 0, shake: 0, slow: 0, score: 0, lv: 0, st: {}, gaps: {}, falls: {}, lastTalk: 0, lastQuip: -9, camX: 10, camY: 9, camSnap: 0, T: Dir.T, bossOn: false, boss: null, introT: 0,
   solid(x, y) { return this.level.at(x, y) > 0; },
@@ -249,7 +251,7 @@ const Game = {
   mkObj(o) { const s = Object.assign({ x: o.x + .5, y: o.y, w: .9, h: .9, hp: 1, a: rnd(6), vy: 0 }, o, { x: o.x + .5 }); if (o.t === 'crate') s.hp = 2; if (o.t === 'barrel') { s.w = .8; s.h = 1.1; } if (o.t === 'check') { s.w = 1; s.h = 3; } if (o.t === 'portal') { s.w = 1.4; s.h = 3; } if (o.t === 'door' || o.t === 'captcha') { s.w = 1; for (let k = 0; k < o.h; k++)this.level.fill(o.x, o.y + k, o.x, o.y + k, SOLID_INV); s.hp = 3; } if (o.t === 'pad') { s.w = 1.6; s.h = .4; } this.objs.push(s); },
   drop(t, x, y) { this.items.push({ t, x, y, vx: rnd(-4, 4), vy: rnd(4, 8), w: .4, h: .4, a: rnd(6), phys: 1, l: t === 'token' ? 10 : 25 }); },
   respawn() { const p = this.player; const n = new Player(this.cp[0], this.cp[1] + .1); Object.assign(n, { owned: p.owned, ammo: p.ammo, weapon: p.weapon, key: p.key, inv: 2, oc: p.oc || 0 }); this.oc = 0; this.combo = 0; this.player = n; this.bullets = []; this.score = Math.max(0, this.score - 250); R.post.glitch = .7; this.camSnap = .6; for (const e of this.enemies) if (!e.dead && !e.big && !e.sleep) { e.see = 0; e.cd = 1.5; } if (this.boss && !this.boss.dead) { this.boss.hp = Math.min(this.boss.maxHp, this.boss.hp + this.boss.maxHp * lerp(.02, .3, Dir.c)); this.boss.atk = 'idle'; this.boss.at = 2; } if (this.bossOn && this.boss) { n.x = this.level.arena.x0 + 3; n.y = this.level.arena.y + .1; } },
-  bossDead() { Karl.say(this.boss.t === 'karl' ? 'karldead' : 'bossdead', 4); Audio2.sfx('bigboom'); this.bullets = []; for (const e of this.enemies) if (!e.dead && !e.sleep) e.die(); this.ended = .01; R.post.flash = 1; },
+  bossDead() { Karl.say((BOSSN[this.boss.t] || BOSSN.boss)[2], 4); Audio2.sfx('bigboom'); this.bullets = []; for (const e of this.enemies) if (!e.dead && !e.sleep) e.die(); this.ended = .01; R.post.flash = 1; },
   finish() { if (this.state !== 'play') return; Audio2.sfx('win'); Karl.say('win', 4); Dir.save(); Store.data.unlocked = Math.max(Store.data.unlocked, Math.min(LEVELS.length, this.lv + 2)); Store.save(); UI.end(); },
   explode(x, y, r, d, mine) { FX.boom(x, y, r * .55); Audio2.sfx('boom'); for (const e of this.enemies) if (!e.dead && !e.sleep) { const q = Math.hypot(e.x - x, e.y + e.h / 2 - y) - e.w / 2; if (q < r) e.hit(d * (1 - .5 * Math.max(0, q) / r), e.x, e.y + e.h / 2); } for (const o of this.objs) if (o.hp > 0 && (o.t === 'barrel' || o.t === 'crate' || o.t === 'camera') && Math.hypot(o.x - x, o.y + .5 - y) < r + .3 && !o.boom) { o.boom = .12; } const p = this.player, q = Math.hypot(p.x - x, p.y + .9 - y); if (q < r * .9) p.hurt(this.T.dmg * (mine ? .5 : 1.2)); },
   hitObj(o, d) {
@@ -297,7 +299,7 @@ const Game = {
       if (o.t === 'portal' && near && p.ground) this.finish();
     }
     this.stepX(dt);
-    if (L.arena && !this.bossOn && p.x > L.arena.x0 + 3) { this.bossOn = true; const b = this.enemies.find(e => e.big), gx = L.arena.gate || 173; b.wake(); L.fill(gx, L.arena.y, gx, L.h - 1, SOLID_INV); this.gate = 1; Karl.say(b.t === 'karl' ? 'karlboss' : 'boss', 3); $('bossn').textContent = b.t === 'karl' ? 'K.A.R.L. – KÜNSTLICH ADAPTIVE RACHE-LOGIK' : 'T.R.A.F.O. – TONNENSCHWERER RECHEN-APPARAT FÜR OVERKILL'; Audio2.boss = true; Audio2.sfx('door'); this.cp = [L.arena.x0 + 3, L.arena.y]; }
+    if (L.arena && !this.bossOn && p.x > L.arena.x0 + 3) { this.bossOn = true; const b = this.enemies.find(e => e.big), gx = L.arena.gate || 173; b.wake(); L.fill(gx, L.arena.y, gx, L.h - 1, SOLID_INV); this.gate = 1; const bn = BOSSN[b.t] || BOSSN.boss; Karl.say(bn[1], 3); $('bossn').textContent = bn[0]; Audio2.boss = true; Audio2.sfx('door'); this.cp = [L.arena.x0 + 3, L.arena.y]; }
     if (this.ended) { this.ended += dt; if (Math.random() < dt * 5 && this.ended < 3) { FX.boom(this.boss.x + rnd(-2, 2), this.boss.y + rnd(5), 1.2); Audio2.sfx('boom'); } if (this.ended > 4.5) { this.ended = 0; this.finish(); } }
     if (this.st.shots > 45 && this.st.hits / this.st.shots < .22 && !this.saidMiss) { this.saidMiss = 1; Karl.say('miss', 1.5); }
     FX.update(dt); const hot = this.enemies.some(e => !e.dead && !e.sleep && e.see > 0); Audio2.intensity = damp(Audio2.intensity, hot ? 1 : 0, hot ? 2 : .25, dt);
